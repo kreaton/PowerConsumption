@@ -23,7 +23,7 @@ public partial class AboutWindow : Window
         CopyrightText.Text = BuildInfo.Copyright;
     }
 
-    private const string RepoUrl = "https://github.com/kreaton/PowerConsumption";
+    internal const string RepoUrl = "https://github.com/kreaton/PowerConsumption";
 
     /// <summary>Checks GitHub releases through Velopack and offers to install a newer version.</summary>
     private async void OnCheckForUpdates(object sender, RoutedEventArgs e)

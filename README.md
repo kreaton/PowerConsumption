@@ -43,7 +43,7 @@ needs the `electricity_db` database that [MultiApiFetcher](https://github.com/kr
 fills.
 
 The installer isn't code-signed, so Windows may warn you about it. To continue, choose
-**More info → Run anyway**. To get a newer version later, open **About… → Check for updates**.
+**More info → Run anyway**. The app checks for a newer version each time it starts, downloads it in the background and installs it when you close the app. To update right away, open **About… → Check for updates**.
 To remove the app, use **Settings → Apps → Installed apps** in Windows. Your settings in
 `%APPDATA%\PowerConsumption` are kept across updates.
 
@@ -94,7 +94,7 @@ message. You can also start a release by hand from the repository's Actions tab,
 Installs and updates use [Velopack](https://velopack.io); the Velopack package in the csproj
 and the `vpk` version in the workflow must match.
 
-The repository must be public, because **Check for updates** reads its releases without logging in.
+The repository must be public, because the update check reads its releases without logging in.
 
 ## Version and credits
 
