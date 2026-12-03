@@ -30,6 +30,7 @@
   <ItemGroup>
     <!-- Also embedded for the windows' title bars and the About box. -->
     <Resource Include="app.ico" />
+    <Resource Include="Assets\bmc-button.png" />
   </ItemGroup>
 
 </Project>

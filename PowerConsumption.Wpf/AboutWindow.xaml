@@ -27,7 +27,7 @@
                    Text="Electricity consumption and cost, EV charging and weather by hour, day, month and year, read from the local electricity_db database that MultiApiFetcher keeps up to date." />
 
         <TextBlock Margin="0,14,0,0" FontWeight="SemiBold">
-            <Run x:Name="CopyrightText" /><Run Text=" · " />
+            <Hyperlink NavigateUri="https://github.com/kreaton" RequestNavigate="OnLink" ToolTip="github.com/kreaton"><Run x:Name="CopyrightText" /></Hyperlink><Run Text=" · " />
             <Hyperlink NavigateUri="https://github.com/kreaton/PowerConsumption/blob/main/LICENSE.txt" RequestNavigate="OnLink">MIT License</Hyperlink>
         </TextBlock>
         <TextBlock Margin="0,2,0,0">
@@ -35,6 +35,13 @@
         </TextBlock>
         <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                    Text="Idea and ownership: Per Hejndorf. Code written with Claude (Anthropic) in Claude Code." />
+        <!-- Buy Me a Coffee's own button, at the height their embed code uses for the small one. -->
+        <TextBlock Margin="0,12,0,0" HorizontalAlignment="Left">
+            <Hyperlink NavigateUri="https://www.buymeacoffee.com/phejndorf" RequestNavigate="OnLink" TextDecorations="{x:Null}"
+                       ToolTip="buymeacoffee.com/phejndorf" AutomationProperties.Name="Buy me a coffee">
+                <Image Source="/Assets/bmc-button.png" Width="128" Height="36" RenderOptions.BitmapScalingMode="HighQuality" />
+            </Hyperlink>
+        </TextBlock>
 
         <TextBlock Margin="0,16,0,4" Text="Data" FontWeight="SemiBold" />
         <TextBlock TextWrapping="Wrap">
