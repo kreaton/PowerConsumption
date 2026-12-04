@@ -112,7 +112,7 @@ changing the drawing: `pwsh .\tools\Make-Icon.ps1`.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
+See [CHANGELOG.md](https://github.com/kreaton/PowerConsumption/blob/changelog/CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
 
 ## License & Authorship
 
