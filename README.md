@@ -110,6 +110,10 @@ Data sources and libraries are listed in [CREDITS.md](CREDITS.md).
 The icon, `PowerConsumption.Wpf/app.ico`, is drawn by `tools/Make-Icon.ps1`. Run it again after
 changing the drawing: `pwsh .\tools\Make-Icon.ps1`.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
+
 ## License & Authorship
 
 This project is distributed under the terms of the [MIT License](LICENSE).
