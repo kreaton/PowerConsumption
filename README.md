@@ -3,7 +3,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/kreaton/PowerConsumption?style=flat&logo=github&color=yellow)](https://github.com/kreaton/PowerConsumption/stargazers)
 
-⭐ If PowerConsumption earns a place on your machine, [star it on GitHub](https://github.com/kreaton/PowerConsumption) — it's free, made by one developer, and stars are how other people find it.
+⭐ If PowerConsumption earns a place on your machine, [star it on GitHub](https://github.com/kreaton/PowerConsumption) — it's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
+
+⬇️ **[Download the installer](https://github.com/kreaton/PowerConsumption/releases/latest/download/PowerConsumption-win-Setup.exe)** · [How to install](#install)
+
+![PowerConsumption: a month of daily consumption, split into household and EV charging, with cost and weather](images/screenshot.png)
+
+<sub>The screenshot uses made-up data.</sub>
 
 What the house used, what it cost, how much went to the EV, and what the weather was – by
 **hour, day, month or year**. The successor to
@@ -37,15 +43,13 @@ Strømligning it reads the local MariaDB database `electricity_db` that
 
 ## Install
 
-**[Download the installer](https://github.com/kreaton/PowerConsumption/releases/latest/download/PowerConsumption-win-Setup.exe)**
-and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it. It
-needs the `electricity_db` database that [MultiApiFetcher](https://github.com/kreaton/MultiApiFetcher)
-fills.
+**[Download the installer](https://github.com/kreaton/PowerConsumption/releases/latest/download/PowerConsumption-win-Setup.exe)** and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it. It needs the `electricity_db` database that [MultiApiFetcher](https://github.com/kreaton/MultiApiFetcher) fills.
 
-The installer isn't code-signed, so Windows may warn you about it. To continue, choose
-**More info → Run anyway**. The app checks for a newer version each time it starts, downloads it in the background and installs it when you close the app. To update right away, open **About… → Check for updates**.
-To remove the app, use **Settings → Apps → Installed apps** in Windows. Your settings in
-`%APPDATA%\PowerConsumption` are kept across updates.
+The installer isn't code-signed and not many people have downloaded it yet, so expect warnings along the way.
+
+The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
+
+Your settings in `%APPDATA%\PowerConsumption` are kept across updates.
 
 ## Settings
 
