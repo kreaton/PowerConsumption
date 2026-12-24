@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
-using Velopack;
-using Velopack.Sources;
 
 namespace PowerConsumption.Wpf;
 
@@ -28,37 +26,36 @@ public partial class AboutWindow : Window
     /// <summary>Checks GitHub releases through Velopack and offers to install a newer version.</summary>
     private async void OnCheckForUpdates(object sender, RoutedEventArgs e)
     {
-        var updates = new UpdateManager(new GithubSource(RepoUrl, accessToken: null, prerelease: false));
-        if (!updates.IsInstalled)
+        if (!Updater.IsAvailable)
         {
             UpdateStatus.Text = "Updates only work in the installed app.";
             return;
         }
 
+        // This window can be closed while it waits for GitHub, so it holds on to the main window.
+        Window mainWindow = Owner;
         UpdateButton.IsEnabled = false;
         UpdateStatus.Text = "Checking…";
         try
         {
-            var newVersion = await updates.CheckForUpdatesAsync();
-            if (newVersion is null)
+            if (await Updater.DownloadLatestAsync() is not { } update)
             {
                 UpdateStatus.Text = "You have the latest version.";
                 return;
             }
 
-            var version = newVersion.TargetFullRelease.Version;
-            var answer = MessageBox.Show(this,
-                $"Version {version} is available. Download and install it now? The app restarts afterwards.",
-                "Update available", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (answer != MessageBoxResult.Yes)
+            if (Updater.IsAnotherCopyRunning())
             {
-                UpdateStatus.Text = $"Version {version} is available.";
+                UpdateStatus.Text = $"Version {update.Version} is ready. It installs when you close all open copies of the app.";
                 return;
             }
 
-            UpdateStatus.Text = $"Downloading {version}…";
-            await updates.DownloadUpdatesAsync(newVersion);
-            updates.ApplyUpdatesAndRestart(newVersion);
+            UpdateStatus.Text = $"Version {update.Version} is ready. It installs when you close the app.";
+            var answer = MessageBox.Show(this,
+                $"Version {update.Version} is ready. Do you want to restart the app and install it now?\n\nIf you choose No, it installs when you close the app.",
+                "Update available", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes)
+                Updater.CloseAndInstall(mainWindow);
         }
         catch (Exception ex)
         {
