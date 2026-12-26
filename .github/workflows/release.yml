@@ -12,6 +12,11 @@ concurrency:
 
 permissions:
   contents: write # create the GitHub release and upload its assets
+  packages: read
+
+# GitHub Packages wants a sign-in for the Kreaton feed in nuget.config, also for a public package.
+env:
+  NuGetPackageSourceCredentials_kreaton: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   release:

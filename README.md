@@ -32,7 +32,7 @@ Strømligning it reads the local MariaDB database `electricity_db` that
   cost tooltips then show the household alone, priced hour by hour from its own kWh. The table
   always has household kWh, kr and kr/kWh columns, and the CSV export has `household_total_kr`
   and `household_price_kr_per_kwh`.
-- **Dates…** shows any range: pick the first and last day, or the last 7 days, 30 days or 12
+- **Dates…** shows any range: pick a year, a month or any days, or type them (such as `2026-03`), or the last 7 days, 30 days or 12
   months. The bar size is chosen to fit (hours up to 3 days, days up to about 4 months, months
   up to 5 years) and can be changed afterwards; hour bars are offered for up to 31 days.
   ◀ ▶ then move by the range's own length (whole months by months), and **Latest** or
@@ -68,6 +68,15 @@ Windows user in `%APPDATA%\PowerConsumption\settings.json`; leave it empty to us
 | `PowerConsumption.Data` | The data module. `EnergyRepository` (Dapper + MySqlConnector) reads hourly rows joining meter readings, the price parts (pivoted), Zaptec energy and Open-Meteo weather, plus charging sessions and a catalog of what the database holds. `EnergyAggregator` groups hours into Danish days, months and years (the server has no time-zone tables, so `CONVERT_TZ` is not an option, and this also gets the 23/25-hour days right). `EnergyService` is the façade the app uses. |
 | `PowerConsumption.Wpf` | The WPF app (`PowerConsumption.exe`) with a self-drawn bar chart (`Controls/BarChart.cs`). |
 | `PowerConsumption.Tests` | xUnit tests of the aggregation and Danish time. |
+
+The date picker comes from [Kreaton.DatePickers](https://github.com/kreaton/DatePickers) on GitHub Packages, which wants a GitHub sign-in also for public packages. Do this once per PC, in PowerShell and with your own user name:
+
+```powershell
+gh auth refresh -h github.com -s read:packages
+dotnet nuget add source https://nuget.pkg.github.com/kreaton/index.json --name kreaton --username USER --password (gh auth token)
+```
+
+Then:
 
 ```powershell
 dotnet run --project PowerConsumption.Wpf

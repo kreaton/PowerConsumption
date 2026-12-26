@@ -14,6 +14,11 @@ on:
 
 permissions:
   contents: read
+  packages: read
+
+# GitHub Packages wants a sign-in for the Kreaton feed in nuget.config, also for a public package.
+env:
+  NuGetPackageSourceCredentials_kreaton: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   nuget:

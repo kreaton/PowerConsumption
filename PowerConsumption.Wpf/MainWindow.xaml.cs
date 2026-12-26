@@ -381,16 +381,15 @@ public partial class MainWindow : Window
 
     private void SetPickers(DateOnly from, DateOnly lastDay)
     {
-        FromPicker.SelectedDate = from.ToDateTime(TimeOnly.MinValue);
-        ToPicker.SelectedDate = lastDay.ToDateTime(TimeOnly.MinValue);
+        RangeDates.SetDates(from.ToDateTime(TimeOnly.MinValue), lastDay.ToDateTime(TimeOnly.MinValue));
     }
 
     /// <summary>Show: checks the dates, picks a bar size that suits the length and loads the range.</summary>
     private async void OnApplyRangeClick(object sender, RoutedEventArgs e)
     {
-        if (FromPicker.SelectedDate is not { } fromDate || ToPicker.SelectedDate is not { } toDate)
+        if (RangeDates.From is not { } fromDate || RangeDates.To is not { } toDate)
         {
-            ShowRangeError("Enter both dates.");
+            ShowRangeError("Enter a first and a last date.");
             return;
         }
         var from = DateOnly.FromDateTime(fromDate);
