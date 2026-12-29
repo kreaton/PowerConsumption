@@ -5,7 +5,7 @@
         xmlns:c="clr-namespace:PowerConsumption.Wpf.Controls"
         Icon="app.ico"
         Title="PowerConsumption"
-        Width="1320" Height="900" MinWidth="1000" MinHeight="680"
+        Width="1320" Height="900" MinWidth="1240" MinHeight="680"
         WindowStartupLocation="CenterScreen">
 
     <DockPanel>
@@ -36,13 +36,14 @@
                 <TextBlock Text="Bars per" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <RadioButton x:Name="HourRadio" GroupName="Granularity" Content="Hour" MinWidth="70" Checked="OnGranularityChecked" />
                 <RadioButton x:Name="DayRadio" GroupName="Granularity" Content="Day" MinWidth="70" Checked="OnGranularityChecked" />
+                <RadioButton x:Name="WeekRadio" GroupName="Granularity" Content="Week" MinWidth="75" Checked="OnGranularityChecked" />
                 <RadioButton x:Name="MonthRadio" GroupName="Granularity" Content="Month" MinWidth="80" Checked="OnGranularityChecked" />
                 <RadioButton x:Name="YearRadio" GroupName="Granularity" Content="Year" MinWidth="70" Checked="OnGranularityChecked" />
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Button x:Name="PrevButton" Content="◀" Width="40" Click="OnPrevClick" ToolTip="Previous period" />
-                <TextBlock x:Name="PeriodText" MinWidth="260" TextAlignment="Center" VerticalAlignment="Center"
+                <TextBlock x:Name="PeriodText" MinWidth="230" TextAlignment="Center" VerticalAlignment="Center"
                            FontSize="16" FontWeight="SemiBold" Margin="10,0" />
                 <Button x:Name="NextButton" Content="▶" Width="40" Click="OnNextClick" ToolTip="Next period" />
                 <Button x:Name="LatestButton" Content="Latest" Margin="10,0,0,0" Click="OnLatestClick" ToolTip="Go to the newest data" />
@@ -154,6 +155,50 @@
                             <DataGridTextColumn Header="Cost kr" Binding="{Binding Cost}" Width="100" ElementStyle="{StaticResource NumberCell}" />
                             <DataGridTextColumn Header="kr/kWh" Binding="{Binding Price}" Width="90" ElementStyle="{StaticResource NumberCell}" />
                             <DataGridTextColumn Header="Charger" Binding="{Binding Device}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Timing">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="200" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="4,2,0,4">
+                        <TextBlock Text="EV charging" FontWeight="SemiBold" />
+                        <TextBlock x:Name="EvTimingText" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource TileSub}" TextWrapping="Wrap"
+                                   Text="Saved: against charging at once when plugged in. Missed: against the cheapest hours while plugged in." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="4,2,0,4">
+                        <TextBlock Text="Large household loads (estimate)" FontWeight="SemiBold" />
+                        <TextBlock x:Name="LoadTimingText" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource TileSub}" TextWrapping="Wrap"
+                                   Text="Washing, dishwasher and also cooking. Saved: against the day's average price. Missed: against the day's cheapest hours." />
+                    </StackPanel>
+                    <c:BarChart x:Name="EvTimingChart" Grid.Row="1" />
+                    <c:BarChart x:Name="LoadTimingChart" Grid.Row="1" Grid.Column="2" />
+                    <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="Charging sessions started in the period (click a heading to sort)" FontWeight="SemiBold" Margin="0,8,0,4" />
+                    <DataGrid x:Name="TimingGrid" Grid.Row="3" Grid.ColumnSpan="3" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Start" Binding="{Binding Start}" Width="170" SortMemberPath="StartUtc" />
+                            <DataGridTextColumn Header="Plugged in" Binding="{Binding Connected}" Width="100" CanUserSort="False" ElementStyle="{StaticResource NumberCell}" />
+                            <DataGridTextColumn Header="kWh" Binding="{Binding Kwh}" Width="90" SortMemberPath="KwhValue" ElementStyle="{StaticResource NumberCell}" />
+                            <DataGridTextColumn Header="Paid kr/kWh" Binding="{Binding Paid}" Width="110" CanUserSort="False" ElementStyle="{StaticResource NumberCell}" />
+                            <DataGridTextColumn Header="At once kr/kWh" Binding="{Binding Untimed}" Width="125" CanUserSort="False" ElementStyle="{StaticResource NumberCell}" />
+                            <DataGridTextColumn Header="Best kr/kWh" Binding="{Binding Best}" Width="110" CanUserSort="False" ElementStyle="{StaticResource NumberCell}" />
+                            <DataGridTextColumn Header="Saved kr" Binding="{Binding Saved}" Width="100" SortMemberPath="SavedValue" ElementStyle="{StaticResource NumberCell}" />
+                            <DataGridTextColumn Header="Missed kr" Binding="{Binding Missed}" Width="100" SortMemberPath="MissedValue" ElementStyle="{StaticResource NumberCell}" />
+                            <DataGridTextColumn Header="Score" Binding="{Binding Score}" Width="90" SortMemberPath="ScoreValue" ElementStyle="{StaticResource NumberCell}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

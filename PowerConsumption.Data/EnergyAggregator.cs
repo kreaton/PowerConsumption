@@ -1,14 +1,14 @@
 namespace PowerConsumption.Data;
 
 /// <summary>
-/// Sums hourly rows into Danish hours, days, months or years. The database has no time-zone
+/// Sums hourly rows into Danish hours, days, weeks, months or years. The database has no time-zone
 /// tables, so the grouping is done here rather than in SQL; it also gets the 23- and 25-hour
 /// days right.
 /// </summary>
 public static class EnergyAggregator
 {
     /// <summary>
-    /// One period per hour/day/month/year in [from, toExclusive), also the ones without data, so
+    /// One period per hour/day/week/month/year in [from, toExclusive), also the ones without data, so
     /// a month always has all its days. Sessions count in the period they started in.
     /// </summary>
     public static IReadOnlyList<EnergyPeriod> Aggregate(
@@ -46,7 +46,7 @@ public static class EnergyAggregator
         DateOnly toExclusive) =>
         Build(granularity, DanishTime.StartOfDayUtc(from), DanishTime.StartOfDayUtc(toExclusive), hourly, sessions.Count);
 
-    /// <summary>The UTC start of the hour/day/month/year (Danish) that an instant falls in.</summary>
+    /// <summary>The UTC start of the hour/day/week/month/year (Danish) that an instant falls in.</summary>
     public static DateTime PeriodStartUtc(DateTime utc, Granularity granularity)
     {
         // Hours are keyed in UTC: Denmark's offsets are whole hours, so a UTC hour is a local
@@ -58,11 +58,15 @@ public static class EnergyAggregator
         var day = granularity switch
         {
             Granularity.Day => DateOnly.FromDateTime(local),
+            Granularity.Week => Monday(DateOnly.FromDateTime(local)),
             Granularity.Month => new DateOnly(local.Year, local.Month, 1),
             _ => new DateOnly(local.Year, 1, 1)
         };
         return DanishTime.StartOfDayUtc(day);
     }
+
+    /// <summary>The Monday of the week a day is in.</summary>
+    public static DateOnly Monday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
     /// <summary>The periods covering [from, toExclusive), as UTC [start, end). The first and last may stick out of the range.</summary>
     public static IEnumerable<(DateTime StartUtc, DateTime EndUtc)> Periods(Granularity granularity, DateOnly from, DateOnly toExclusive)
@@ -76,11 +80,12 @@ public static class EnergyAggregator
             yield break;
         }
 
-        // Days, months and years: step through Danish calendar dates, starting at the period
+        // Days, weeks, months and years: step through Danish calendar dates, starting at the period
         // that contains "from", and convert each boundary (local midnight) to UTC.
         var day = granularity switch
         {
             Granularity.Day => from,
+            Granularity.Week => Monday(from),
             Granularity.Month => new DateOnly(from.Year, from.Month, 1),
             _ => new DateOnly(from.Year, 1, 1)
         };
@@ -89,6 +94,7 @@ public static class EnergyAggregator
             var next = granularity switch
             {
                 Granularity.Day => day.AddDays(1),
+                Granularity.Week => day.AddDays(7),
                 Granularity.Month => day.AddMonths(1),
                 _ => day.AddYears(1)
             };

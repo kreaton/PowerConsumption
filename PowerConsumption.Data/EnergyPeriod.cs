@@ -27,13 +27,13 @@ public sealed record WeatherSummary(
 }
 
 /// <summary>
-/// Consumption over one hour, day, month or year (Danish time), with what it cost, how much of
+/// Consumption over one hour, day, week, month or year (Danish time), with what it cost, how much of
 /// it went to the EV charger, and the weather. Costs are kWh × that hour's price, summed hour by
 /// hour, so they reflect when the power was used.
 /// </summary>
 public sealed class EnergyPeriod
 {
-    /// <summary>Whether this is an hour, day, month or year (a report's total carries the report's granularity).</summary>
+    /// <summary>Whether this is an hour, day, week, month or year (a report's total carries the report's granularity).</summary>
     public required Granularity Granularity { get; init; }
 
     /// <summary>Danish wall-clock start and end (end exclusive).</summary>
@@ -112,6 +112,7 @@ public sealed class EnergyPeriod
 /// <param name="Total">All of the view as one period, for the summary figures and the table's total line.</param>
 /// <param name="Hourly">The hourly rows the periods were built from.</param>
 /// <param name="Sessions">Charging sessions that started in the view.</param>
+/// <param name="Timing">How well the EV charging and the large loads hit the cheap hours.</param>
 public sealed record EnergyReport(
     Granularity Granularity,
     DateOnly From,
@@ -119,7 +120,8 @@ public sealed record EnergyReport(
     IReadOnlyList<EnergyPeriod> Periods,
     EnergyPeriod Total,
     IReadOnlyList<HourlyEnergy> Hourly,
-    IReadOnlyList<ChargingSession> Sessions)
+    IReadOnlyList<ChargingSession> Sessions,
+    TimingReport Timing)
 {
     /// <summary>The newest metered hour in the report, in Danish time.</summary>
     public DateTime? DataUntil => Hourly.Count == 0 ? null : DanishTime.ToLocal(Hourly[^1].HourUtc).AddHours(1);

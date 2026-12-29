@@ -50,7 +50,7 @@ public partial class MainWindow : Window
     /// <summary>The bar size shown.</summary>
     private Granularity _granularity;
 
-    /// <summary>A day inside the period shown; the granularity widens it to its day, month, year or all years.</summary>
+    /// <summary>A day inside the period shown; the granularity widens it to its day, month, year (also for weeks) or all years.</summary>
     private DateOnly _anchor = DanishTime.Today;
 
     /// <summary>
@@ -97,7 +97,16 @@ public partial class MainWindow : Window
         ClimateChart.MutedLabel = "Incomplete";
         ClimateChart.TooltipText = ClimateTooltip;
 
-        foreach (var chart in new[] { KwhChart, CostChart, EvChart, ClimateChart })
+        foreach (var chart in new[] { EvTimingChart, LoadTimingChart })
+        {
+            chart.Series = [new("Saved", OtherColor), new("Missed", LineColor)];
+            chart.ValueFormat = "N0";
+            chart.MutedLabel = "Incomplete";
+        }
+        EvTimingChart.TooltipText = i => TimingTooltip(i, t => t.Ev, "At once");
+        LoadTimingChart.TooltipText = i => TimingTooltip(i, t => t.Loads, "Day average");
+
+        foreach (var chart in new[] { KwhChart, CostChart, EvChart, EvTimingChart, LoadTimingChart, ClimateChart })
             chart.BarActivated += OnBarActivated;
 
         // Restore the last session's choices while events are still suppressed.
@@ -245,19 +254,21 @@ public partial class MainWindow : Window
         {
             Granularity.Hour => HourRadio,
             Granularity.Day => DayRadio,
+            Granularity.Week => WeekRadio,
             Granularity.Month => MonthRadio,
             _ => YearRadio
         }).IsChecked = true;
         _suppressEvents = suppress;
     }
 
-    /// <summary>The user picked Hour/Day/Month/Year: same anchor day, new bar size.</summary>
+    /// <summary>The user picked Hour/Day/Week/Month/Year: same anchor day, new bar size.</summary>
     private async void OnGranularityChecked(object sender, RoutedEventArgs e)
     {
         if (_suppressEvents)
             return;
         _granularity = sender == HourRadio ? Granularity.Hour
             : sender == DayRadio ? Granularity.Day
+            : sender == WeekRadio ? Granularity.Week
             : sender == MonthRadio ? Granularity.Month
             : Granularity.Year;
         await LoadAsync();
@@ -286,10 +297,23 @@ public partial class MainWindow : Window
         {
             Granularity.Hour => _anchor.AddDays(direction),
             Granularity.Day => _anchor.AddMonths(direction),
+            Granularity.Week => SameWeekInYear(direction),
             Granularity.Month => _anchor.AddYears(direction),
             _ => _anchor
         };
         await LoadAsync();
+    }
+
+    /// <summary>
+    /// The anchor's ISO week in another ISO year (week 53 becomes 52 where there is none). A Thursday,
+    /// because that day always lies in the calendar year its week belongs to.
+    /// </summary>
+    private DateOnly SameWeekInYear(int yearsAhead)
+    {
+        var anchor = _anchor.ToDateTime(TimeOnly.MinValue);
+        var year = ISOWeek.GetYear(anchor) + yearsAhead;
+        var week = Math.Min(ISOWeek.GetWeekOfYear(anchor), ISOWeek.GetWeeksInYear(year));
+        return DateOnly.FromDateTime(ISOWeek.ToDateTime(year, week, DayOfWeek.Thursday));
     }
 
     /// <summary>Jumps to the view holding the newest meter reading (leaving a chosen range).</summary>
@@ -302,7 +326,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Zoom out: one level coarser around the same anchor (a day's hours → its month's days, …).
+    /// Zoom out: one level coarser around the same anchor (a day's hours → its month's days → its
+    /// year's months → all years). Weeks also show a year, so they are skipped on the way.
     /// From a chosen range: the normal view with the same bars around the range's first day.
     /// </summary>
     private async void OnUpClick(object sender, RoutedEventArgs e)
@@ -315,18 +340,30 @@ public partial class MainWindow : Window
         else if (_granularity == Granularity.Year)
             return;
         else
-            SetGranularity(_granularity + 1);
+            SetGranularity(_granularity switch
+            {
+                Granularity.Hour => Granularity.Day,
+                Granularity.Day => Granularity.Month,
+                _ => Granularity.Year
+            });
         await LoadAsync();
     }
 
-    /// <summary>Double-click on a bar: show that period one level finer (leaving a chosen range).</summary>
+    /// <summary>Double-click on a bar: show that period one level finer (leaving a chosen range); weeks and months show days.</summary>
     private async void OnBarActivated(int index)
     {
         if (_report is null || index >= _report.Periods.Count || _granularity == Granularity.Hour)
             return;
-        _customRange = null;
         _anchor = DateOnly.FromDateTime(_report.Periods[index].Start);
-        SetGranularity(_granularity - 1);
+        // No normal view shows a single week, so its days are shown as a chosen range.
+        var monday = EnergyAggregator.Monday(_anchor);
+        _customRange = _granularity == Granularity.Week ? (monday, monday.AddDays(7)) : null;
+        SetGranularity(_granularity switch
+        {
+            Granularity.Year => Granularity.Month,
+            Granularity.Day => Granularity.Hour,
+            _ => Granularity.Day
+        });
         await LoadAsync();
     }
 
@@ -490,7 +527,7 @@ public partial class MainWindow : Window
     private static bool MissesPrices(EnergyPeriod p) => p.HoursWithoutPrice > 0 && p.HoursWithoutPrice * 100 > p.Hours;
 
     /// <summary>
-    /// Draws the current report everywhere: the navigation, the four charts, the tiles, the table
+    /// Draws the current report everywhere: the navigation, the charts, the tiles, the table
     /// and the session list. Bar <c>i</c> in every chart is <c>Periods[i]</c>, which the tooltips
     /// and drill-down rely on.
     /// </summary>
@@ -538,6 +575,7 @@ public partial class MainWindow : Window
             ? null
             : new ChartLine(new ChartSeries("Average temperature", LineColor), periods.Select(p => p.Weather?.AverageTemperature).ToArray(), "°C");
 
+        RenderTiming(report, bars);
         RenderTiles(report.Total);
         // Table: one row per period plus a bold total; sessions newest first.
         TableGrid.ItemsSource = periods.Select(p => TableRow.From(p, Head(p, withCoverage: false), IncludeVat, KwhFormat, isTotal: false))
@@ -545,6 +583,41 @@ public partial class MainWindow : Window
             .ToList();
         SessionGrid.ItemsSource = report.Sessions.Select(s => SessionRow.From(s, IncludeVat)).Reverse().ToList();
         ExportButton.IsEnabled = periods.Count > 0;
+    }
+
+    /// <summary>
+    /// The Timing tab. Each bar is the saving that was possible, split into saved and missed, so the
+    /// green share is the score. Day scores jump around, so the score line is for weeks and longer.
+    /// </summary>
+    private void RenderTiming(EnergyReport report, IReadOnlyList<(string Label, bool Separator)> bars)
+    {
+        EvTimingText.Text = Summary(report.Timing.Total.Ev);
+        LoadTimingText.Text = Summary(report.Timing.Total.Loads);
+        Draw(EvTimingChart, t => t.Ev, "No charging to score in this period.");
+        Draw(LoadTimingChart, t => t.Loads, "No large loads to score in this period.");
+        TimingGrid.ItemsSource = report.Timing.Sessions.Select(s => TimingRow.From(s, IncludeVat)).Reverse().ToList();
+
+        string Summary(TimingResult t) => t.Kwh == 0
+            ? "Nothing to score."
+            : $"Score {TimingRow.Percent(t.Score(IncludeVat))}  ·  saved {TimingRow.Number(t.Saved.Pick(IncludeVat), 0)} kr" +
+              $"  ·  missed {TimingRow.Number(t.Missed.Pick(IncludeVat), 0)} kr  ·  {t.Kwh.ToString("N0", C)} kWh";
+
+        void Draw(BarChart chart, Func<PeriodTiming, TimingResult> pick, string emptyText)
+        {
+            // Timing is judged over a session or a day, so there is nothing to draw per hour.
+            var hours = _granularity == Granularity.Hour;
+            var results = report.Timing.Periods.Select(pick).ToList();
+            var empty = hours || results.All(t => t.Kwh == 0);
+            chart.EmptyText = hours ? "Choose Day or longer bars to see timing." : emptyText;
+            chart.Unit = "kr " + VatText;
+            chart.Bars = empty ? [] : results.Select((t, i) => new ChartBar(
+                [t.Saved.Pick(IncludeVat), t.Missed.Pick(IncludeVat)], bars[i].Label, !report.Periods[i].IsComplete, bars[i].Separator)).ToList();
+            // Drawn no lower than −100 %, so one bad week does not flatten the rest; the tooltip has the real figure.
+            chart.Line = empty || _granularity == Granularity.Day
+                ? null
+                : new ChartLine(new ChartSeries("Score", EvColor),
+                    results.Select(t => t.Score(IncludeVat) is { } s ? Math.Max(-100, s * 100) : (double?)null).ToArray(), "%", FromZero: true);
+        }
     }
 
     /// <summary>The five summary tiles, from the report's total over the whole view.</summary>
@@ -617,6 +690,7 @@ public partial class MainWindow : Window
             {
                 Granularity.Hour => _anchor.ToString("dddd d MMMM yyyy", C),
                 Granularity.Day => new DateTime(from.Year, from.Month, 1).ToString("MMMM yyyy", C),
+                Granularity.Week => $"{ISOWeek.GetYear(from.ToDateTime(TimeOnly.MinValue))}, by week",
                 Granularity.Month => from.Year.ToString(C),
                 _ => $"{from.Year}–{to.Year - 1}"
             };
@@ -634,12 +708,12 @@ public partial class MainWindow : Window
     private string KwhFormat => _granularity switch
     {
         Granularity.Hour => "N2",
-        Granularity.Day => "N1",
+        Granularity.Day or Granularity.Week => "N1",
         _ => "N0"
     };
 
     /// <summary>
-    /// The short x-axis label of a bar: hour, day of month, month name or year. When a chosen
+    /// The short x-axis label of a bar: hour, day of month, week number, month name or year. When a chosen
     /// range spans several days, months or years, the label adds the day, month or year so it stays unambiguous.
     /// </summary>
     private string BarLabel(EnergyPeriod p)
@@ -650,6 +724,7 @@ public partial class MainWindow : Window
         {
             Granularity.Hour => from == last ? p.Start.ToString("HH", C) : p.Start.ToString("ddd HH", C),
             Granularity.Day => (from.Year, from.Month) == (last.Year, last.Month) ? p.Start.Day.ToString(C) : p.Start.ToString("d MMM", C),
+            Granularity.Week => $"{ISOWeek.GetWeekOfYear(p.Start)}" + (to.DayNumber - from.DayNumber > 371 ? $"/{ISOWeek.GetYear(p.Start) % 100:00}" : ""),
             Granularity.Month => from.Year == last.Year ? p.Start.ToString("MMM", C) : p.Start.ToString("MMM yy", C),
             _ => p.Start.Year.ToString(C)
         };
@@ -665,6 +740,7 @@ public partial class MainWindow : Window
         {
             Granularity.Hour => $"{p.Start.ToString("ddd d MMM", C)} {p.Start.ToString("HH:mm", C)}–{p.End.ToString("HH:mm", C)}",
             Granularity.Day => p.Start.ToString("ddd d MMM yyyy", C),
+            Granularity.Week => $"Week {ISOWeek.GetWeekOfYear(p.Start)}, {p.Start.ToString("d MMM", C)} – {p.End.AddDays(-1).ToString("d MMM yyyy", C)}",
             Granularity.Month => p.Start.ToString("MMMM yyyy", C),
             _ => p.Start.Year.ToString(C)
         };
@@ -741,6 +817,25 @@ public partial class MainWindow : Window
         if (p.Granularity != Granularity.Hour)
             sb.AppendLine($"Sessions started: {p.ChargingSessions}");
         return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>Timing tab: the three costs, and what was saved, missed and scored.</summary>
+    private string TimingTooltip(int index, Func<PeriodTiming, TimingResult> pick, string untimedLabel)
+    {
+        if (At(index) is not { } p || _report is not { } report)
+            return "";
+        var t = pick(report.Timing.Periods[index]);
+        var sb = new StringBuilder().AppendLine(Head(p));
+        if (t.Kwh == 0)
+            return sb.Append("Nothing to score.").ToString();
+        sb.AppendLine($"{"Scored",-14}{Kwh(t.Kwh)}");
+        sb.AppendLine($"{untimedLabel,-14}{Kr(t.Untimed)}");
+        sb.AppendLine($"{"Paid",-14}{Kr(t.Actual)}");
+        sb.AppendLine($"{"Best possible",-14}{Kr(t.Best)}");
+        sb.AppendLine($"{"Saved",-14}{Kr(t.Saved)}");
+        sb.AppendLine($"{"Missed",-14}{Kr(t.Missed)}");
+        sb.Append($"Score {(t.Score(IncludeVat) is { } score ? TimingRow.Percent(score) : "– (too little to gain)")}");
+        return sb.ToString();
     }
 
     /// <summary>Climate tab: household kWh and the weather; min/max and degree days only make sense above the hour.</summary>

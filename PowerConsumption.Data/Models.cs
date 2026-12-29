@@ -1,11 +1,12 @@
 namespace PowerConsumption.Data;
 
-/// <summary>How finely to aggregate: one bar per hour, day, month or year (Danish time).</summary>
-/// <remarks>The order matters: the app zooms in with <c>granularity - 1</c> and out with <c>granularity + 1</c>.</remarks>
+/// <summary>How finely to aggregate: one bar per hour, day, week, month or year (Danish time).</summary>
+/// <remarks>Weeks are ISO weeks, Monday to Sunday, as Danish calendars number them.</remarks>
 public enum Granularity
 {
     Hour,
     Day,
+    Week,
     Month,
     Year
 }
@@ -58,6 +59,7 @@ public sealed record HourlyEnergy(
 /// <param name="Kwh">Energy delivered in the session.</param>
 /// <param name="Cost">Each hour's energy × that hour's price, summed; null when no hour had a price.</param>
 /// <param name="HoursWithoutPrice">Readings in the session whose hour had no price (not included in <paramref name="Cost"/>).</param>
+/// <param name="MaxKwhPerHour">The most this charger has delivered in one reading (an hour) in any session: its full power.</param>
 public sealed record ChargingSession(
     string SessionId,
     string DeviceName,
@@ -65,7 +67,8 @@ public sealed record ChargingSession(
     DateTime EndUtc,
     double Kwh,
     Money? Cost,
-    int HoursWithoutPrice)
+    int HoursWithoutPrice,
+    double MaxKwhPerHour = 0)
 {
     /// <summary>Start in Danish wall-clock time.</summary>
     public DateTime StartLocal => DanishTime.ToLocal(StartUtc);

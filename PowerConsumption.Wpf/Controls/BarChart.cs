@@ -25,7 +25,8 @@ public sealed record ChartSeries(string Label, Color Color);
 /// <param name="Series">Legend label and colour.</param>
 /// <param name="Values">One value per bar, drawn at the bar's centre.</param>
 /// <param name="Unit">Shown in the legend, e.g. "°C". The right-axis ticks pick their decimals from the step size.</param>
-public sealed record ChartLine(ChartSeries Series, double?[] Values, string Unit);
+/// <param name="FromZero">Include zero on the axis and end it at the highest value, e.g. for percentages.</param>
+public sealed record ChartLine(ChartSeries Series, double?[] Values, string Unit, bool FromZero = false);
 
 /// <summary>
 /// A stacked bar chart that fills its area, drawn directly with <see cref="DrawingContext"/>.
@@ -236,7 +237,7 @@ public sealed class BarChart : Control
     }
 
     /// <summary>
-    /// The optional line, scaled to its own data (not from zero, so small changes in temperature
+    /// The optional line, scaled to its own data (unless <see cref="ChartLine.FromZero"/>, so small changes in temperature
     /// stay visible) with tick labels on the right. A null value breaks the line.
     /// </summary>
     private void DrawLine(DrawingContext dc, double slot, Brush muted)
@@ -247,7 +248,7 @@ public sealed class BarChart : Control
         if (present.Count == 0)
             return;
 
-        var (yMin, yMax, step) = Scale(present.Min(), present.Max(), includeZero: false);
+        var (yMin, yMax, step) = Scale(present.Min(), present.Max(), includeZero: line.FromZero, headroom: !line.FromZero);
         double Y(double v) => _plot.Top + (yMax - v) / (yMax - yMin) * _plot.Height;
 
         var tickFormat = TickFormat(step);
@@ -344,7 +345,7 @@ public sealed class BarChart : Control
     /// steps of 1, 2, 2.5 or 5 × 10ⁿ, with 4 % headroom above the highest value for the ▲ label.
     /// Bars include zero; a line need not.
     /// </summary>
-    private static (double Min, double Max, double Step) Scale(double low, double high, bool includeZero)
+    private static (double Min, double Max, double Step) Scale(double low, double high, bool includeZero, bool headroom = true)
     {
         if (includeZero)
         {
@@ -358,7 +359,7 @@ public sealed class BarChart : Control
             low -= includeZero ? 0 : 1;
         }
         var step = NiceStep((high - low) / 5);
-        var max = Math.Ceiling(high * (high > 0 ? 1.04 : 1) / step) * step;
+        var max = Math.Ceiling(high * (headroom && high > 0 ? 1.04 : 1) / step - 1e-9) * step;
         var min = Math.Floor(low / step) * step;
         if (includeZero && max < step)
             max = step;

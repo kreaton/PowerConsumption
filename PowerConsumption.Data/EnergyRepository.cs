@@ -16,6 +16,9 @@ public interface IEnergyRepository
 
     /// <summary>Charging sessions that started in [fromUtc, toUtc).</summary>
     Task<IReadOnlyList<ChargingSession>> GetChargingSessionsAsync(string? chargerDevice, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
+
+    /// <summary>The total price per kWh of every priced hour in [fromUtc, toUtc).</summary>
+    Task<IReadOnlyList<HourlyPrice>> GetPricesAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -104,6 +107,7 @@ public sealed class EnergyRepository(ElectricityDb db) : IEnergyRepository
     // A session belongs to the range it STARTED in, so the filter is on MIN(start) in HAVING;
     // the table is small (about a thousand rows), so grouping all of it is cheap.
     // HoursWithoutPrice counts readings whose hour has no price (their energy adds no cost).
+    // MaxKwhPerHour is the charger's largest reading ever; the timing score uses it as full power.
     private static readonly string SessionsSql = $"""
         SELECT z.session_id                                  AS SessionId,
                MAX(z.device_name)                            AS DeviceName,
@@ -112,14 +116,24 @@ public sealed class EnergyRepository(ElectricityDb db) : IEnergyRepository
                SUM(z.energy)                                 AS Kwh,
                SUM(z.energy * p.value)                       AS CostExVat,
                SUM(z.energy * (p.total - p.value))           AS CostVat,
-               SUM(CASE WHEN p.date_time_utc IS NULL THEN 1 ELSE 0 END) AS HoursWithoutPrice
+               SUM(CASE WHEN p.date_time_utc IS NULL THEN 1 ELSE 0 END) AS HoursWithoutPrice,
+               MAX(d.MaxKwhPerHour)                          AS MaxKwhPerHour
         FROM zaptec_charging_sessions z
+        JOIN (SELECT device_name, MAX(energy) AS MaxKwhPerHour
+              FROM zaptec_charging_sessions GROUP BY device_name) d ON d.device_name = z.device_name
         LEFT JOIN stromligning_price_data p
                ON p.price_type = 'price' AND p.date_time_utc = {ZaptecHourExpr.Replace("charge_date_time_utc", "z.charge_date_time_utc")}
         WHERE (@Charger IS NULL OR z.device_name = @Charger)
         GROUP BY z.session_id
         HAVING StartUtc >= @FromUtc AND StartUtc < @ToUtc
         ORDER BY StartUtc
+        """;
+
+    private const string PricesSql = """
+        SELECT date_time_utc AS HourUtc, value AS ExVat, total AS Total
+        FROM stromligning_price_data
+        WHERE price_type = 'price' AND date_time_utc >= @FromUtc AND date_time_utc < @ToUtc
+        ORDER BY date_time_utc
         """;
 
     // Four result sets read with QueryMultiple: meters, chargers, weather locations (each the
@@ -178,6 +192,15 @@ public sealed class EnergyRepository(ElectricityDb db) : IEnergyRepository
             Charger = chargerDevice
         }, cancellationToken: ct));
         return rows.Select(r => r.ToSession()).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<HourlyPrice>> GetPricesAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default)
+    {
+        await using var connection = await db.OpenAsync(ct);
+        var rows = await connection.QueryAsync<PriceRow>(new CommandDefinition(PricesSql,
+            new { FromUtc = Utc(fromUtc), ToUtc = Utc(toUtc) }, cancellationToken: ct));
+        return rows.Select(r => new HourlyPrice(Utc(r.HourUtc), new Money((double)r.ExVat, (double)(r.Total - r.ExVat)))).ToList();
     }
 
     /// <summary>
@@ -267,10 +290,19 @@ public sealed class EnergyRepository(ElectricityDb db) : IEnergyRepository
         public decimal? CostExVat { get; init; }
         public decimal? CostVat { get; init; }
         public long HoursWithoutPrice { get; init; }
+        public decimal MaxKwhPerHour { get; init; }
 
         public ChargingSession ToSession() => new(
             SessionId, DeviceName ?? "", Utc(StartUtc), Utc(EndUtc), (double)Kwh,
             CostExVat is null ? null : new Money((double)CostExVat, (double)(CostVat ?? 0)),
-            (int)HoursWithoutPrice);
+            (int)HoursWithoutPrice, (double)MaxKwhPerHour);
+    }
+
+    /// <summary>One row of <see cref="PricesSql"/>.</summary>
+    private sealed class PriceRow
+    {
+        public DateTime HourUtc { get; init; }
+        public decimal ExVat { get; init; }
+        public decimal Total { get; init; }
     }
 }

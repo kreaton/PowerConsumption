@@ -19,6 +19,8 @@ public readonly record struct Money(double ExVat, double Vat)
 
     public static Money operator +(Money a, Money b) => new(a.ExVat + b.ExVat, a.Vat + b.Vat);
 
+    public static Money operator -(Money a, Money b) => new(a.ExVat - b.ExVat, a.Vat - b.Vat);
+
     public static readonly Money Zero = new(0, 0);
 }
 

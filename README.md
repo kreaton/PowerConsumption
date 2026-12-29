@@ -12,7 +12,7 @@
 <sub>The screenshot uses made-up data.</sub>
 
 What the house used, what it cost, how much went to the EV, and what the weather was – by
-**hour, day, month or year**. The successor to
+**hour, day, week, month or year**. The successor to
 [StromForbrug](../../WebAssembly/StromForbrug), but instead of calling Eloverblik and
 Strømligning it reads the local MariaDB database `electricity_db` that
 [MultiApiFetcher](../../WindowsCLI/MultiApiFetcher) keeps up to date.
@@ -22,10 +22,12 @@ Strømligning it reads the local MariaDB database `electricity_db` that
 | Consumption (kWh) | The meter, stacked as household + EV charging |
 | Cost (kr) | Cost stacked by spot price, surcharge, net tariff, system tariff, distribution and electricity tax (incl. or excl. VAT) |
 | EV charging | Charged kWh per period, the average price paid (line), and the sessions started in the period |
+| Timing | How well EV charging and large household loads hit the cheap hours: kr saved, kr missed and a score, per period and per charging session |
 | Climate | Household excl. EV against the average temperature (line) |
 | Table | Everything per period with a total line: kWh, kr, kr/kWh, sessions, temperature, rain, heating degree days |
 
-- **Bars per Hour / Day / Month / Year** shows one Danish day, month, year or all years.
+- **Bars per Hour / Day / Week / Month / Year** shows one Danish day, month, year (weeks and months) or all years.
+  Weeks are ISO weeks, Monday to Sunday.
   ◀ ▶ move a period, **Latest** jumps to the newest data, **double-click a bar** zooms in and
   **Zoom out** goes back up. Incomplete periods (e.g. the current month) are drawn pale.
 - **Excl. EV** leaves the charger out: the consumption and cost charts, the tiles and the
@@ -39,6 +41,14 @@ Strømligning it reads the local MariaDB database `electricity_db` that
   **Zoom out** return to the normal views.
 - Each hour's cost is that hour's kWh × that hour's price; days, months and years are sums of
   hours, so they reflect *when* the power was used. Subscriptions and fixed fees are not included.
+- **Timing** scores saved ÷ (saved + missed): 100 % is the cheapest possible, 0 % no better than no
+  timing, below 0 % worse. *EV:* each session against charging at full power (the charger's largest
+  hourly reading) from plug-in, and against the cheapest hours while plugged in; it counts in the
+  period it started in. *Large loads* are an estimate, as appliances are not metered: hours at least
+  0.5 kWh above the day's median, counting what is above it, against the day's average price and its
+  cheapest hours. Cooking is included, so 100 % is not realistic. Sessions under 1 kWh, and hours
+  with 3 kWh or more excl. EV (usually misplaced charging), are left out. Longer periods sum the
+  kroner, so they are not averages of the daily scores.
 - **Export CSV…** saves the shown periods; with a Danish Windows it opens straight into columns in Excel.
 
 ## Install

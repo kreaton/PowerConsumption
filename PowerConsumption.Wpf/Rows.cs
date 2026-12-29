@@ -78,3 +78,44 @@ public sealed record SessionRow(string Start, string End, string Duration, strin
             s.DeviceName);
     }
 }
+
+/// <summary>
+/// One charging session in the Timing tab: display strings, and the numbers behind them for
+/// sorting (a session without a score sorts last or first, as it has none).
+/// </summary>
+public sealed record TimingRow(
+    DateTime StartUtc, string Start, string Connected,
+    double KwhValue, string Kwh,
+    string Paid, string Untimed, string Best,
+    double? SavedValue, string Saved,
+    double? MissedValue, string Missed,
+    double? ScoreValue, string Score)
+{
+    /// <summary>Formats a session; the three prices are per kWh, saved and missed are kroner for the session.</summary>
+    public static TimingRow From(SessionTiming s, bool includeVat)
+    {
+        var c = CultureInfo.CurrentCulture;
+        var duration = s.Session.EndUtc - s.Session.StartUtc;
+        var t = s.Timing;
+        var score = t?.Score(includeVat);
+        return new TimingRow(
+            s.Session.StartUtc, s.Session.StartLocal.ToString("ddd d MMM yyyy HH:mm", c),
+            $"{(int)duration.TotalHours}:{duration.Minutes:00}",
+            s.Session.Kwh, s.Session.Kwh.ToString("N2", c),
+            PerKwh(t?.Actual), PerKwh(t?.Untimed), PerKwh(t?.Best),
+            t?.Saved.Pick(includeVat), Kr(t?.Saved),
+            t?.Missed.Pick(includeVat), Kr(t?.Missed),
+            score, Percent(score));
+
+        string Kr(Money? m) => m is { } amount ? Number(amount.Pick(includeVat), 2) : "–";
+        string PerKwh(Money? m) => m is { } cost ? (cost.Pick(includeVat) / s.Session.Kwh).ToString("N2", c) : "–";
+    }
+
+    /// <summary>A number that can be negative, without a minus when it rounds to zero ("-0").</summary>
+    public static string Number(double value, int decimals) =>
+        (Math.Round(value, decimals) + 0.0).ToString($"N{decimals}", CultureInfo.CurrentCulture);
+
+    /// <summary>A score as a whole percentage; "–" when there is none.</summary>
+    public static string Percent(double? score) =>
+        score is { } s ? (Math.Round(s, 2) + 0.0).ToString("P0", CultureInfo.CurrentCulture) : "–";
+}
