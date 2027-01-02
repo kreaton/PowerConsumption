@@ -6,23 +6,198 @@
         Icon="app.ico"
         Title="PowerConsumption"
         Width="1320" Height="900" MinWidth="1240" MinHeight="680"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" StateChanged="OnWindowStateChanged">
 
-    <DockPanel>
-        <!-- What is shown, and the app's commands -->
-        <Grid DockPanel.Dock="Top" Margin="14,10,14,4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="SetupText" VerticalAlignment="Center" Opacity="0.75" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button x:Name="RefreshButton" Content="Refresh" Margin="0,0,6,0" Click="OnRefreshClick" ToolTip="Read the database again, e.g. after MultiApiFetcher has run" />
-                <Button x:Name="ExportButton" Content="Export CSV…" Margin="0,0,6,0" Click="OnExportClick" IsEnabled="False" />
-                <Button x:Name="SettingsButton" Content="Settings…" Margin="0,0,6,0" Click="OnSettingsClick" />
-                <Button Content="About…" Click="OnAboutClick" />
-            </StackPanel>
-        </Grid>
+    <!-- Our own title bar (as in JetBrains Rider): the menus, what is shown and the window buttons on one bar in the icon's colours. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- The green and blue of the app icon, darkened so white text is easy to read. -->
+        <LinearGradientBrush x:Key="BarBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#0F7A55" Offset="0" />
+            <GradientStop Color="#2563B8" Offset="1" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="BarHover" Color="#26FFFFFF" />
+        <SolidColorBrush x:Key="BarPressed" Color="#40FFFFFF" />
+        <!-- The top-level menus: white on the bar. Their drop-downs follow the light or dark theme. -->
+        <Style x:Key="BarMenuItem" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Grid>
+                            <Border x:Name="Back" Background="Transparent" CornerRadius="6" Padding="10,5" Margin="1,0">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                            </Border>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False"
+                                   PopupAnimation="Fade" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Border Margin="0,0,10,10" Padding="3" CornerRadius="8" BorderThickness="1"
+                                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.22" />
+                                    </Border.Effect>
+                                    <ItemsPresenter Grid.IsSharedSizeScope="True" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                                    KeyboardNavigation.TabNavigation="Cycle" />
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarHover}" />
+                            </Trigger>
+                            <Trigger Property="IsSubmenuOpen" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarPressed}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Resources>
+                <!-- Otherwise the drop-downs would inherit the bar's white text. -->
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                </Style>
+            </Style.Resources>
+        </Style>
+        <!-- Refresh and (i) -->
+        <Style x:Key="BarIconButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarHover}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarPressed}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Minimize, maximize and close: full height, like Windows' own -->
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Width" Value="46" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarHover}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{StaticResource BarPressed}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CloseButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Width" Value="46" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#E81123" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#E81123" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#F1707A" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel x:Name="WindowRoot" Background="{DynamicResource ApplicationBackgroundBrush}">
+        <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Height="40" Background="{StaticResource BarBrush}">
+            <Button DockPanel.Dock="Right" Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="OnCloseWindowClick"
+                    ToolTip="Close" AutomationProperties.Name="Close" />
+            <Button x:Name="MaximizeButton" DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="OnMaximizeClick"
+                    ToolTip="Maximize" AutomationProperties.Name="Maximize" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="OnMinimizeClick"
+                    ToolTip="Minimize" AutomationProperties.Name="Minimize" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Content="&#xE946;" Margin="1,0,6,0" Click="OnAboutClick"
+                    ToolTip="About PowerConsumption, and check for updates (F1)" AutomationProperties.Name="About PowerConsumption" />
+            <Button x:Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Content="&#xE72C;" Click="OnRefreshClick"
+                    ToolTip="Refresh database: read it again (F5)" AutomationProperties.Name="Refresh database" />
+            <Image Source="app.ico" Width="20" Height="20" Margin="12,0,6,0" VerticalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+            <Menu Background="Transparent" Padding="0" VerticalAlignment="Center" ItemContainerStyle="{StaticResource BarMenuItem}"
+                  WindowChrome.IsHitTestVisibleInChrome="True">
+                <MenuItem Header="_File">
+                    <MenuItem x:Name="ExportMenu" Header="_Export CSV…" InputGestureText="Ctrl+E" Click="OnExportClick" IsEnabled="False" />
+                    <MenuItem Header="_Settings…" Click="OnSettingsClick" />
+                    <Separator />
+                    <MenuItem Header="E_xit" InputGestureText="Alt+F4" Click="OnCloseWindowClick" />
+                </MenuItem>
+                <MenuItem Header="_Data">
+                    <MenuItem x:Name="RefreshMenu" Header="_Refresh database" InputGestureText="F5" Click="OnRefreshClick" />
+                    <MenuItem x:Name="FetchMenu" Header="Run _API fetcher" Click="OnFetchClick"
+                              ToolTip="Fetch new data with MultiApiFetcher, then refresh the database. The script is chosen under Settings" />
+                </MenuItem>
+                <MenuItem Header="_Help">
+                    <MenuItem Header="_About PowerConsumption" InputGestureText="F1" Click="OnAboutClick" />
+                </MenuItem>
+            </Menu>
+            <!-- What is shown; cut short in a narrow window, with all of it in the tooltip. -->
+            <TextBlock x:Name="SetupText" Foreground="White" Opacity="0.85" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Margin="14,0,12,0" HorizontalAlignment="Left"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </DockPanel>
 
         <!-- Granularity and period navigation -->
         <Grid DockPanel.Dock="Top" Margin="14,6,14,4">

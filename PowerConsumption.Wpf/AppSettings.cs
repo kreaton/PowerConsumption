@@ -45,6 +45,14 @@ public sealed class AppSettings
     /// <summary>Null: the first location in the database. Empty: no weather.</summary>
     public string? WeatherLocation { get; set; }
 
+    /// <summary>The MultiApiFetcher script that Data &gt; Run API fetcher starts.</summary>
+    public string FetcherScript { get; set; } = DefaultFetcherScript;
+
+    /// <summary>Where the script is in the author's source folder, under the Windows user's own profile.</summary>
+    public static string DefaultFetcherScript => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        @"source\repos2026-2\WindowsCLI\MultiApiFetcher\Load-ElectricityData.ps1");
+
     // Remembered between runs from the main window.
     public bool IncludeVat { get; set; } = true;
     public bool ExcludeEv { get; set; }

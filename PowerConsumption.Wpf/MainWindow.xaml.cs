@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 using MySqlConnector;
@@ -144,6 +147,46 @@ public partial class MainWindow : Window
     /// <summary>The kWh the shown cost was computed over.</summary>
     private double ShownPricedKwh(EnergyPeriod p) => ExcludeEv ? p.PricedOtherKwh : p.PricedKwh;
 
+    // ---------------- title bar ----------------
+
+    private void OnMinimizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximizeClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    /// <summary>The ✕ and File &gt; Exit.</summary>
+    private void OnCloseWindowClick(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>A maximized window reaches past the screen by its resize border; pull the content back inside.</summary>
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        var border = SystemParameters.WindowResizeBorderThickness;
+        WindowRoot.Margin = maximized
+            ? new Thickness(border.Left + 4, border.Top + 4, border.Right + 4, border.Bottom + 4)
+            : new Thickness(0);
+        MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
+        var name = maximized ? "Restore" : "Maximize";
+        MaximizeButton.ToolTip = name;
+        AutomationProperties.SetName(MaximizeButton, name);
+    }
+
+    /// <summary>The shortcuts shown in the menus.</summary>
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Handled)
+            return;
+        switch (e.Key, Keyboard.Modifiers)
+        {
+            case (Key.F1, ModifierKeys.None): OnAboutClick(this, e); break;
+            case (Key.F5, ModifierKeys.None) when RefreshButton.IsEnabled: OnRefreshClick(this, e); break;
+            case (Key.E, ModifierKeys.Control) when ExportMenu.IsEnabled: OnExportClick(this, e); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
     // ---------------- connecting ----------------
 
     /// <summary>First start: ask for the password if there is none, then connect.</summary>
@@ -172,7 +215,7 @@ public partial class MainWindow : Window
             await ConnectAsync();
     }
 
-    /// <summary>About…: version, build time and credits.</summary>
+    /// <summary>(i), F1 or Help &gt; About: version, build time and credits.</summary>
     private void OnAboutClick(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     /// <summary>
@@ -371,7 +414,7 @@ public partial class MainWindow : Window
     /// Re-reads the database, e.g. after MultiApiFetcher has loaded new data: the catalog (so the
     /// newest day is updated) and the view on screen. Connects first if not connected.
     /// </summary>
-    private async void OnRefreshClick(object sender, RoutedEventArgs e)
+    private async Task RefreshAsync()
     {
         if (_service is null)
             await ConnectAsync();
@@ -382,12 +425,50 @@ public partial class MainWindow : Window
                 _catalog = await _service.GetCatalogAsync();
                 UpdateSetupText();
             }
-            catch (Exception ex) when (ex is MySqlException or InvalidOperationException)
+            catch (Exception ex) when (ex is MySqlException or InvalidOperationException or TimeoutException)
             {
                 ShowError("Could not read electricity_db.", ex);
                 return;
             }
             await LoadAsync();
+        }
+    }
+
+    private async void OnRefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+    /// <summary>
+    /// Data &gt; Run API fetcher: runs the MultiApiFetcher script in a console window of its own and then
+    /// refreshes. Also after a failure, as the fetcher stores what it got before it stopped.
+    /// </summary>
+    private async void OnFetchClick(object sender, RoutedEventArgs e)
+    {
+        var script = _settings.FetcherScript;
+        if (!File.Exists(script))
+        {
+            ShowError($"The API fetcher script was not found. Choose it under File > Settings.{Environment.NewLine}{Environment.NewLine}{script}", null);
+            return;
+        }
+
+        FetchMenu.IsEnabled = false;
+        StatusText.Text = "The API fetcher is running in its own window…";
+        try
+        {
+            var exitCode = await ApiFetcher.RunAsync(script);
+            await RefreshAsync();
+            StatusText.Text = exitCode switch
+            {
+                0 => "API fetcher done. ",
+                3 => "API fetcher done, but its database backup failed. ",
+                _ => $"The API fetcher did not finish (exit code {exitCode}). "
+            } + StatusText.Text;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            ShowError("Could not start the API fetcher.", ex);
+        }
+        finally
+        {
+            FetchMenu.IsEnabled = true;
         }
     }
 
@@ -582,7 +663,7 @@ public partial class MainWindow : Window
             .Append(TableRow.From(report.Total, "Total", IncludeVat, KwhFormat, isTotal: true))
             .ToList();
         SessionGrid.ItemsSource = report.Sessions.Select(s => SessionRow.From(s, IncludeVat)).Reverse().ToList();
-        ExportButton.IsEnabled = periods.Count > 0;
+        ExportMenu.IsEnabled = periods.Count > 0;
     }
 
     /// <summary>
@@ -901,8 +982,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void SetBusy(bool busy, string? message)
     {
-        Cursor = busy ? System.Windows.Input.Cursors.AppStarting : null;
-        RefreshButton.IsEnabled = !busy;
+        Cursor = busy ? Cursors.AppStarting : null;
+        RefreshButton.IsEnabled = RefreshMenu.IsEnabled = !busy;
         if (message is not null)
             StatusText.Text = message;
     }

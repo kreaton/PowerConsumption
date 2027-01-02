@@ -65,6 +65,19 @@
             <ComboBox x:Name="WeatherCombo" Grid.Row="2" Grid.Column="1" Margin="0,3" DisplayMemberPath="Display" />
         </Grid>
 
+        <TextBlock Text="API fetcher (Data &gt; Run API fetcher)" FontWeight="SemiBold" Margin="0,18,0,8" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Script" VerticalAlignment="Center" />
+            <TextBox x:Name="FetcherBox" Grid.Column="1" Margin="0,3" AutomationProperties.Name="API fetcher script"
+                     ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            <Button Grid.Column="2" Content="Browse…" Margin="8,3,0,3" Click="OnBrowseFetcherClick" />
+        </Grid>
+
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="OK" MinWidth="90" IsDefault="True" Click="OnOkClick" Margin="0,0,8,0" />
             <Button Content="Cancel" MinWidth="90" IsCancel="True" />

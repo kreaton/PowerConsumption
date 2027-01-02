@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using MySqlConnector;
 using PowerConsumption.Data;
 
@@ -28,6 +30,7 @@ public partial class SettingsWindow : Window
         PortBox.Text = settings.Port.ToString(CultureInfo.InvariantCulture);
         DatabaseBox.Text = settings.Database;
         UserBox.Text = settings.User;
+        FetcherBox.Text = settings.FetcherScript;
         // The password itself is never shown; the hint says where it will come from if left empty.
         PasswordHint.Text = settings.Password is { Length: > 0 }
             ? "A password is saved (encrypted for your Windows user). Leave empty to keep it."
@@ -105,6 +108,20 @@ public partial class SettingsWindow : Window
         }
     }
 
+    /// <summary>Picks the API fetcher script, starting in the folder of the current one.</summary>
+    private void OnBrowseFetcherClick(object sender, RoutedEventArgs e)
+    {
+        var folder = Path.GetDirectoryName(FetcherBox.Text.Trim());
+        var dialog = new OpenFileDialog
+        {
+            Title = "API fetcher script",
+            Filter = "PowerShell script (*.ps1)|*.ps1",
+            InitialDirectory = Directory.Exists(folder) ? folder : ""
+        };
+        if (dialog.ShowDialog(this) == true)
+            FetcherBox.Text = dialog.FileName;
+    }
+
     /// <summary>The stored value of the selected entry.</summary>
     private static string? Current(ComboBox combo) => (combo.SelectedItem as Option)?.Value;
 
@@ -141,6 +158,7 @@ public partial class SettingsWindow : Window
         _settings.MeteringPointId = Current(MeterCombo) ?? _settings.MeteringPointId;
         _settings.ChargerDevice = Current(ChargerCombo);
         _settings.WeatherLocation = Current(WeatherCombo) ?? "";
+        _settings.FetcherScript = FetcherBox.Text.Trim().Trim('"') is { Length: > 0 } script ? script : AppSettings.DefaultFetcherScript;
         _settings.Save();
         DialogResult = true;
     }

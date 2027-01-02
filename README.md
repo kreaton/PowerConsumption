@@ -49,7 +49,10 @@ Strømligning it reads the local MariaDB database `electricity_db` that
   cheapest hours. Cooking is included, so 100 % is not realistic. Sessions under 1 kWh, and hours
   with 3 kWh or more excl. EV (usually misplaced charging), are left out. Longer periods sum the
   kroner, so they are not averages of the daily scores.
-- **Export CSV…** saves the shown periods; with a Danish Windows it opens straight into columns in Excel.
+- **File > Export CSV…** (Ctrl+E) saves the shown periods; with a Danish Windows it opens straight into columns in Excel.
+- **Data > Refresh database** (F5, or the refresh icon) reads the database again.
+- **Data > Run API fetcher** runs MultiApiFetcher's `Load-ElectricityData.ps1` in its own window to
+  fetch new data, then refreshes. The window stays open if something went wrong.
 
 ## Install
 
@@ -70,6 +73,7 @@ The first start opens **Settings**: server, port, database, user and password (d
 Windows user in `%APPDATA%\PowerConsumption\settings.json`; leave it empty to use the
 `MySqlConnection__Password` environment variable (the same one MultiApiFetcher reads).
 **Connect** lists the meters, chargers and weather locations found in the database.
+**Script** is the PowerShell script that **Data > Run API fetcher** starts.
 
 ## Projects
 
@@ -123,7 +127,7 @@ The repository must be public, because the update check reads its releases witho
 
 ## Version and credits
 
-Versions look like **1.0.42**, and **About…** shows e.g. `v1.0.42 · 2026-11-10 17:00 · 67dd544`
+Versions look like **1.0.42**, and **About** (the ⓘ icon) shows e.g. `v1.0.42 · 2026-11-10 17:00 · 67dd544`
 (version · build time · commit).
 
 - **Major.Minor** is set by hand with `<MajorMinor>` in `Directory.Build.props`. Raise it for bigger changes.

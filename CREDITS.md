@@ -13,4 +13,4 @@
 
 Zaptec is a trademark of Zaptec AS. This project is not affiliated with or endorsed by Zaptec, Energinet, Strømligning or Open-Meteo.
 
-The version, build time and these credits are also shown under **About…** in the app.
+The version, build time and these credits are also shown under **About** (the ⓘ icon) in the app.
