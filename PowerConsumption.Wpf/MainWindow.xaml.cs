@@ -270,7 +270,7 @@ public partial class MainWindow : Window
         _settings.ChargerDevice,
         string.IsNullOrEmpty(_settings.WeatherLocation) ? null : _settings.WeatherLocation);
 
-    /// <summary>The line at the top: which database, meter, charger and weather location are shown.</summary>
+    /// <summary>The lower line of the status bar: which database, meter, charger and weather location are shown.</summary>
     private void UpdateSetupText()
     {
         if (Meter is not { } meter)

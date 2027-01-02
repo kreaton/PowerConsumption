@@ -8,7 +8,7 @@
         Width="1320" Height="900" MinWidth="1240" MinHeight="680"
         WindowStartupLocation="CenterScreen" StateChanged="OnWindowStateChanged">
 
-    <!-- Our own title bar (as in JetBrains Rider): the menus, what is shown and the window buttons on one bar in the icon's colours. -->
+    <!-- Our own title bar (as in JetBrains Rider): the menus and the window buttons on one bar in the icon's colours. -->
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
@@ -193,10 +193,8 @@
                     <MenuItem Header="_About PowerConsumption" InputGestureText="F1" Click="OnAboutClick" />
                 </MenuItem>
             </Menu>
-            <!-- What is shown; cut short in a narrow window, with all of it in the tooltip. -->
-            <TextBlock x:Name="SetupText" Foreground="White" Opacity="0.85" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       Margin="14,0,12,0" HorizontalAlignment="Left"
-                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            <!-- The rest of the bar moves the window. -->
+            <Border />
         </DockPanel>
 
         <!-- Granularity and period navigation -->
@@ -298,9 +296,14 @@
             </Border>
         </UniformGrid>
 
+        <!-- Two lines: what just happened, and below it what is shown (cut short in a narrow window, with all of it in the tooltip). -->
         <StatusBar DockPanel.Dock="Bottom">
-            <StatusBarItem>
-                <TextBlock x:Name="StatusText" Text="Ready." />
+            <StatusBarItem HorizontalContentAlignment="Stretch">
+                <StackPanel>
+                    <TextBlock x:Name="StatusText" Text="Ready." />
+                    <TextBlock x:Name="SetupText" Opacity="0.75" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </StackPanel>
             </StatusBarItem>
         </StatusBar>
 
